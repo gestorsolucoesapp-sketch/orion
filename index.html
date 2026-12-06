@@ -157,6 +157,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .legChuva{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:4px 0 2px}
 .cred{font-size:10px;color:var(--mut);margin-top:10px}
 .cred a{color:var(--mut)}
+.fechaFolha{position:sticky;top:0;float:right;z-index:3;width:40px;height:40px;margin:-4px -4px 0 8px;border-radius:50%;background:var(--card2);color:var(--tx);font-size:18px;font-weight:700;box-shadow:0 2px 8px #0008}
 
 </style>
 </head>
@@ -217,7 +218,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
    Mapa: OpenFreeMap (OpenStreetMap) · Busca: Photon + Nominatim
    Rotas e voz em português: Valhalla (FOSSGIS / OpenStreetMap)
    ========================================================= */
-const VERSAO = 'v4.1';
+const VERSAO = 'v4.2';
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 const PHOTON = 'https://photon.komoot.io/api/';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
@@ -1256,6 +1257,8 @@ const WMO = { 0: ['☀️', 'Céu limpo'], 1: ['🌤️', 'Quase limpo'], 2: ['�
 const wmo = c => WMO[c] || ['🌡️', '—'];
 const pontoCardeal = g => ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((g % 360) + 360) % 360 / 45) % 8];
 const PT = $('#tempo');
+const BT_FECHA = '<button class="fechaFolha" aria-label="Fechar">✕</button>';
+PT.addEventListener('click', e => { if (e.target.closest('.fechaFolha')) PT.classList.add('hide'); });
 
 /* ---------- radar de chuva ---------- */
 async function carregaRadar() {
@@ -1377,12 +1380,12 @@ map.on('click', () => PT.classList.add('hide'));
 async function abreTempo() {
   const c = pos || map.getCenter().toArray();
   PT.classList.remove('hide');
-  PT.innerHTML = `<div class="puxa"></div><div class="sub"><span class="carreg"></span> Buscando o tempo…</div>` + htmlCamadas();
+  PT.innerHTML = BT_FECHA + `<div class="puxa"></div><div class="sub"><span class="carreg"></span> Buscando o tempo…</div>` + htmlCamadas();
   ligaBotoesCamadas();
   try {
     const u = `${OM}?latitude=${c[1].toFixed(3)}&longitude=${c[0].toFixed(3)}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&hourly=temperature_2m,precipitation,precipitation_probability,weather_code&minutely_15=precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&forecast_days=7&forecast_hours=24&forecast_minutely_15=12&timezone=America%2FSao_Paulo`;
     const [j, lugar] = await Promise.all([(await fetch(u)).json(), nomeLugar(c)]);
-    PT.innerHTML = montaTempo(j, lugar, !!pos) + htmlCamadas() + `<div class="cred">Previsão: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> · Radar: <a href="https://www.rainviewer.com" target="_blank">RainViewer</a> · Satélite: NASA GIBS / NOAA</div>`;
+    PT.innerHTML = BT_FECHA + montaTempo(j, lugar, !!pos) + htmlCamadas() + `<div class="cred">Previsão: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> · Radar: <a href="https://www.rainviewer.com" target="_blank">RainViewer</a> · Satélite: NASA GIBS / NOAA</div>`;
     ligaBotoesCamadas();
   } catch (e) { PT.querySelector('.sub').textContent = 'Não consegui buscar a previsão (sem internet?)'; }
 }
