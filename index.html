@@ -27,7 +27,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #busca{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:16px;padding:6px 6px 6px 14px;box-shadow:0 6px 24px #0008}
 #busca input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 #busca input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--tx);font-size:16px;padding:8px 0}
-#busca .logo{font-weight:800;letter-spacing:.5px;color:#7fb0ff}
+#busca .logo{font-weight:800;letter-spacing:.5px;color:#7fb0ff;display:flex;flex-direction:column;line-height:1.05}
+#busca .logo small{font-size:9px;font-weight:600;letter-spacing:0;color:var(--mut)}
 #btLimpa{width:36px;height:36px;border-radius:10px;font-size:18px;color:var(--mut)}
 #sugs{margin-top:6px;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 6px 24px #0008;max-height:55vh;overflow-y:auto}
 .sug{display:flex;gap:10px;padding:11px 14px;border-bottom:1px solid #ffffff0d;align-items:flex-start;width:100%;text-align:left}
@@ -167,7 +168,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 <!-- Busca -->
 <div id="topo">
   <div id="busca">
-    <span class="logo">ORION</span>
+    <span class="logo">ORION<small id="verApp"></small></span>
     <input id="q" type="search" placeholder="Para onde vamos?" autocomplete="off" enterkeyhint="search">
     <button id="btLimpa" class="hide" aria-label="Limpar">✕</button>
   </div>
@@ -218,7 +219,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
    Mapa: OpenFreeMap (OpenStreetMap) · Busca: Photon + Nominatim
    Rotas e voz em português: Valhalla (FOSSGIS / OpenStreetMap)
    ========================================================= */
-const VERSAO = 'v4.3';
+const VERSAO = 'v4.4';
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 const PHOTON = 'https://photon.komoot.io/api/';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
@@ -229,6 +230,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem('orion_' + k, JSON.stringify(v)); } catch (e) {} }
 };
 const SIM = new URLSearchParams(location.search).has('sim');
+document.getElementById('verApp').textContent = VERSAO;
 
 /* ---------- utilidades ---------- */
 const R = 6371000, rad = x => x * Math.PI / 180;

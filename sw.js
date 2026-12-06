@@ -1,6 +1,6 @@
 // Orion — service worker: guarda o app para abrir rápido; mapa e rotas sempre da internet.
 // Sempre pergunta ao servidor se tem versão nova (no-cache), usa o guardado só sem sinal.
-const V = 'orion-v4-3';
+const V = 'orion-v4-4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './radares.json'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
