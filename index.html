@@ -178,7 +178,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
    Mapa: OpenFreeMap (OpenStreetMap) · Busca: Photon + Nominatim
    Rotas e voz em português: Valhalla (FOSSGIS / OpenStreetMap)
    ========================================================= */
-const VERSAO = 'v2';
+const VERSAO = 'v3';
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 const PHOTON = 'https://photon.komoot.io/api/';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
@@ -652,7 +652,9 @@ function desenhaAlertas() {
 }
 const avisados = {};
 function checaAlertasProximos() {
-  if (!pos || velocidade < 3) return;
+  if (checaRadar()) return;
+  const av0 = $('#aviso'); av0.style.background = ''; av0.style.color = '';
+  if (!pos || velocidade < 3) { av0.classList.add('hide'); return; }
   let melhor = null;
   for (const a of alertas()) {
     const d = dist(pos, a.ll); if (d > 500) continue;
@@ -671,6 +673,78 @@ function checaAlertasProximos() {
     avisados[melhor.a.id] = Date.now();
     fala(t.n + ' à frente, em ' + fmtDist(melhor.d).replace(' m', ' metros'));
   }
+}
+
+/* ---------- radares fixos (OpenStreetMap, Brasil todo, atualizado todo mês) ---------- */
+let RADARES = [], RAD_IDX = new Map(), radarAtual = null;
+const radFalado = {}, celula = (lon, lat) => Math.floor(lon * 20) + ',' + Math.floor(lat * 20);
+fetch('radares.json').then(r => r.json()).then(d => {
+  RADARES = d.r;
+  RADARES.forEach((x, i) => { const k = celula(x[0], x[1]); if (!RAD_IDX.has(k)) RAD_IDX.set(k, []); RAD_IDX.get(k).push(i); });
+  prontoRadar();
+}).catch(() => {});
+function prontoRadar() {
+  const add = () => {
+    if (map.getSource('radares')) return;
+    map.addSource('radares', { type: 'geojson', data: { type: 'FeatureCollection', features: RADARES.map(x => ({ type: 'Feature', properties: { v: x[2] ? String(x[2]) : '📷' }, geometry: { type: 'Point', coordinates: [x[0], x[1]] } })) } });
+    map.addLayer({ id: 'radares-c', type: 'circle', source: 'radares', minzoom: 11, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 6, 16, 12], 'circle-color': '#fff', 'circle-stroke-color': '#dc2626', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 3.5] } });
+    map.addLayer({ id: 'radares-t', type: 'symbol', source: 'radares', minzoom: 13.5, filter: ['!=', ['get', 'v'], '📷'], layout: { 'text-field': ['get', 'v'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true }, paint: { 'text-color': '#111' } });
+  };
+  if (mapaPronto) add(); else map.once('load', add);
+}
+let audioCtx = null;
+document.addEventListener('pointerdown', () => { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); } catch (e) {} }, { once: false, passive: true });
+function bipe(n = 2) {
+  if (!somLigado || !audioCtx) return;
+  for (let i = 0; i < n; i++) {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.22;
+    o.frequency.value = 1320; o.type = 'square'; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.18);
+  }
+}
+function radarAFrente() {
+  if (!pos || !RADARES.length || velocidade < 3) return null;
+  const [lon, lat] = pos; let melhor = null;
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const k = (Math.floor(lon * 20) + dx) + ',' + (Math.floor(lat * 20) + dy);
+    for (const i of RAD_IDX.get(k) || []) {
+      const x = RADARES[i], ll = [x[0], x[1]];
+      let d = dist(pos, ll); if (d > 800 || d < 8) continue;
+      if (nav && nav.r) { // navegando: o radar tem que estar na rota, à frente
+        const pj = projeta(nav.r, ll, nav.idx);
+        if (pj.d > 30 || pj.ao <= nav.ao) continue;
+        d = pj.ao - nav.ao;
+      } else { // andando livre: radar no cone da frente
+        const dif = Math.abs(((rumo(pos, ll) - rumoAtual) + 540) % 360 - 180);
+        if (dif > 30) continue;
+      }
+      if (!melhor || d < melhor.d) melhor = { i, d, v: x[2] };
+    }
+  }
+  return melhor;
+}
+function checaRadar() {
+  const r = radarAFrente(); radarAtual = r;
+  const vel = $('#velo');
+  if (!r) { vel.style.borderColor = ''; return false; }
+  const kmh = Math.round(velocidade * 3.6), lim = r.v, acima = lim && kmh > lim + 4 && r.d <= 400;
+  const av = $('#aviso');
+  av.querySelector('span').textContent = '📷';
+  av.querySelector('div').innerHTML = `Radar ${lim ? lim + ' km/h' : ''} em ${fmtDist(r.d)}${acima ? ' — <u>REDUZA</u>' : ''}`;
+  av.style.background = acima ? '#dc2626' : ''; av.style.color = acima ? '#fff' : '';
+  av.classList.remove('hide');
+  vel.style.borderColor = acima ? '#dc2626' : '';
+  const st = radFalado[r.i] || {};
+  const longe = velocidade > 22 ? 700 : 400;
+  if (!st.longe && r.d <= longe) {
+    st.longe = Date.now(); bipe(2);
+    fala(`Radar em ${fmtDist(r.d).replace(' km', ' quilômetros').replace(' m', ' metros')}${lim ? '. Velocidade máxima ' + lim : ''}.`);
+  }
+  if (acima && r.d <= 300 && (!st.acima || Date.now() - st.acima > 6000)) {
+    st.acima = Date.now(); bipe(3); fala('Reduza a velocidade. Limite ' + lim + '.', true);
+  }
+  radFalado[r.i] = st;
+  return true;
 }
 
 /* ---------- botões e início ---------- */
