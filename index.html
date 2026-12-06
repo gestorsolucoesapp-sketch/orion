@@ -87,6 +87,43 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .maplibregl-ctrl-attrib{font-size:10px}
 .carreg{display:inline-block;width:16px;height:16px;border:2px solid #fff4;border-top-color:#fff;border-radius:50%;animation:gira .8s linear infinite;vertical-align:middle}
 @keyframes gira{to{transform:rotate(360deg)}}
+/* ===== família ===== */
+#btFamilia{bottom:calc(var(--sb) + 230px);background:var(--az);color:#fff;font-size:24px}
+#btFamilia .bolha{position:absolute;top:-4px;right:-4px;background:var(--vm);color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 5px}
+#fam{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--card);border-radius:20px 20px 0 0;padding:10px 14px calc(var(--sb) + 14px);box-shadow:0 -8px 30px #000a;max-height:78vh;overflow-y:auto}
+#fam .puxa{width:44px;height:5px;border-radius:3px;background:#ffffff30;margin:0 auto 10px}
+#fam h2{margin:0;font-size:19px}
+#fam .sub{color:var(--mut);font-size:13px}
+#fam label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+#fam input[type=text]{width:100%;background:var(--card2);border:1px solid #ffffff18;border-radius:12px;padding:12px;color:var(--tx);font-size:16px;outline:0}
+#fam input.codigo{text-transform:uppercase;letter-spacing:6px;font-size:24px;font-weight:800;text-align:center}
+.cores{display:flex;gap:8px;flex-wrap:wrap}
+.cores button{width:36px;height:36px;border-radius:50%;border:3px solid transparent}
+.cores button.sel{border-color:#fff}
+.membro{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid #ffffff0d;width:100%;text-align:left}
+.ava{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:19px;color:#fff;border:3px solid #fff;position:relative}
+.ava.velho{filter:grayscale(.8);opacity:.7}
+.membro .info{flex:1;min-width:0}
+.membro .info b{display:block}
+.membro .info small{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bat{font-size:12px;color:var(--mut);text-align:right;flex:none}
+.bat.baixa{color:var(--vm);font-weight:700}
+.acoes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.acoes button{background:var(--card2);border-radius:14px;padding:10px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
+.acoes button span{font-size:24px}
+.acoes button.sos{background:#7f1d1d}
+.ev{display:flex;gap:10px;padding:8px 2px;border-bottom:1px solid #ffffff0d;font-size:14px}
+.ev small{color:var(--mut);display:block}
+.mkMembro{display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.mkMembro .ava{width:42px;height:42px;font-size:17px;box-shadow:0 3px 10px #000a}
+.mkMembro .nm{margin-top:2px;background:#0b1220d9;color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;white-space:nowrap}
+.mkMembro .vel{position:absolute;bottom:-6px;right:-10px;background:#111;color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:1px 4px}
+.mkLugar{font-size:22px;filter:drop-shadow(0 2px 3px #000a)}
+#sosTela{position:fixed;inset:0;z-index:50;background:#b91c1cf2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:#fff}
+#sosTela b{font-size:30px}
+.segura{position:relative;overflow:hidden}
+.segura i{position:absolute;left:0;bottom:0;height:4px;background:#fff;width:0}
+.raio{width:100%}
 </style>
 </head>
 <body>
@@ -130,6 +167,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   </div>
 </div>
 <div id="toast" class="hide"></div>
+<button id="btFamilia" class="fab" aria-label="Família">👨‍👩‍👧<span class="bolha hide"></span></button>
+<div id="fam" class="hide"></div>
+<div id="sosTela" class="hide"></div>
 
 <script>
 'use strict';
@@ -138,7 +178,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
    Mapa: OpenFreeMap (OpenStreetMap) · Busca: Photon + Nominatim
    Rotas e voz em português: Valhalla (FOSSGIS / OpenStreetMap)
    ========================================================= */
-const VERSAO = 'v1';
+const VERSAO = 'v2';
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 const PHOTON = 'https://photon.komoot.io/api/';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
@@ -269,6 +309,7 @@ function onPos(p) {
   $('#velo div').innerHTML = vk + '<small>km/h</small>';
   if (modo === 'nav') passoNav();
   checaAlertasProximos();
+  if (window.famPos) famPos();
 }
 
 /* ---------- busca ---------- */
@@ -576,16 +617,22 @@ $('#gradeAlerta').innerHTML = Object.entries(TIPOS).map(([k, t]) => `<button dat
 $('#btAlerta').onclick = () => { if (!pos) { toast('Esperando o GPS…'); return; } $('#painelAlerta').classList.remove('hide'); };
 $('#btFechaAlerta').onclick = () => $('#painelAlerta').classList.add('hide');
 $('#painelAlerta').onclick = e => { if (e.target.id === 'painelAlerta') $('#painelAlerta').classList.add('hide'); };
-$('#gradeAlerta').querySelectorAll('button').forEach(b => b.onclick = () => {
-  const k = b.dataset.k;
-  const lista = alertas(); lista.push({ id: Date.now(), k, ll: pos, em: Date.now(), rumo: velocidade > 2 ? rumoAtual : null });
-  LS.set('alertas', lista); $('#painelAlerta').classList.add('hide'); desenhaAlertas();
-  toast(TIPOS[k].ic + ' ' + TIPOS[k].n + ' marcado aqui');
+$('#gradeAlerta').querySelectorAll('button').forEach(b => b.onclick = async () => {
+  const k = b.dataset.k, r = velocidade > 2 ? rumoAtual : null;
+  $('#painelAlerta').classList.add('hide');
+  if (window.famAlertaNovo && await famAlertaNovo(k, pos, r, TIPOS[k].dur)) {
+    toast(TIPOS[k].ic + ' ' + TIPOS[k].n + ' — a família toda vai ver');
+  } else {
+    const lista = alertasLocais(); lista.push({ id: Date.now(), k, ll: pos, em: Date.now(), rumo: r });
+    LS.set('alertas', lista); toast(TIPOS[k].ic + ' ' + TIPOS[k].n + ' marcado aqui');
+  }
+  desenhaAlertas();
 });
-function alertas() {
+function alertasLocais() {
   const agora = Date.now();
   return LS.get('alertas', []).filter(a => TIPOS[a.k] && (!TIPOS[a.k].dur || agora - a.em < TIPOS[a.k].dur));
 }
+function alertas() { return [...alertasLocais(), ...(window.famAlertas ? famAlertas() : [])]; }
 let mkAlertas = [];
 function desenhaAlertas() {
   mkAlertas.forEach(m => m.remove()); mkAlertas = [];
@@ -593,8 +640,11 @@ function desenhaAlertas() {
     const el = document.createElement('div'); el.className = 'mkAlerta'; el.textContent = TIPOS[a.k].ic;
     el.onclick = ev => {
       ev.stopPropagation();
-      if (confirm(TIPOS[a.k].n + ' — marcado ' + new Date(a.em).toLocaleString('pt-BR') + '.\n\nApagar este aviso?')) {
-        LS.set('alertas', alertas().filter(x => x.id !== a.id)); desenhaAlertas();
+      const quem = a.quem ? ' por ' + a.quem : '';
+      if (confirm(TIPOS[a.k].n + ' — marcado' + quem + ' em ' + new Date(a.em).toLocaleString('pt-BR') + '.\n\nApagar este aviso?')) {
+        if (a.srv && window.famAlertaApagar) famAlertaApagar(a.id);
+        else LS.set('alertas', alertasLocais().filter(x => x.id !== a.id));
+        desenhaAlertas();
       }
     };
     mkAlertas.push(new maplibregl.Marker({ element: el }).setLngLat(a.ll).addTo(map));
@@ -635,6 +685,448 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 if (SIM) { // modo de teste: posição fixa no centro
   setTimeout(() => onPos({ coords: { longitude: INICIO[0], latitude: INICIO[1], accuracy: 5, speed: 0, heading: null } }), 300);
 }
+</script>
+
+<script>
+'use strict';
+/* =========================================================
+   ORION — FAMÍLIA (estilo Life360)
+   Convite por código/link · membros no mapa · lugares com aviso
+   de chegada/saída · bateria · SOS · histórico · avisos da família
+   Banco: Supabase (projeto orion-familia) via funções com token
+   ========================================================= */
+const SB_URL = 'https://fwqxfojehcngacmtucpj.supabase.co';
+const SB_KEY = 'sb_publishable_RZUnYAyzV2TYujLkKaiF_g_DqSj-0PN';
+const CORES = ['#1976ff', '#16a34a', '#e11d48', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316'];
+const ICONES_LUGAR = ['🏠', '💼', '🏫', '🏋️', '⛪', '🛒', '🏥', '👵', '🌳', '📍'];
+const F = { token: LS.get('token', null), est: null, ultEv: LS.get('ultEv', 0), mks: new Map(), lugMks: [], tela: null, naoLidos: 0, ultEnvio: 0, ultEnvioPos: null, bat: null, carregando: null, geo: {} };
+
+async function rpc(nome, args) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${nome}`, {
+    method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {})
+  });
+  const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!r.ok) { const e = new Error((j && (j.message || j.hint)) || ('erro ' + r.status)); e.cod = j && j.message; throw e; }
+  return j;
+}
+const MSG = { nome_obrigatorio: 'Coloque seu nome', convite_invalido: 'Convite inválido ou vencido — peça um novo', familia_cheia: 'A família já tem 20 pessoas', acesso_invalido: 'Você não faz mais parte dessa família', so_admin: 'Só o administrador pode fazer isso' };
+const msgErro = e => MSG[e.message] || 'Sem conexão com o servidor (' + e.message + ')';
+
+function haQuanto(iso) {
+  if (!iso) return 'nunca';
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return 'agora';
+  if (s < 3600) return 'há ' + Math.round(s / 60) + ' min';
+  if (s < 86400) return 'há ' + Math.floor(s / 3600) + ' h';
+  return 'há ' + Math.floor(s / 86400) + ' d';
+}
+const hhmm = iso => { const d = new Date(iso); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const inicial = n => (n || '?').trim().charAt(0).toUpperCase();
+const lugarPorId = id => F.est?.lugares.find(l => l.id === id);
+const membroPorId = id => F.est?.membros.find(m => m.id === id);
+function statusMembro(m) {
+  if (!m.compartilhando) return '⏸️ Localização pausada';
+  if (m.lat == null) return 'Ainda não enviou a localização';
+  const velho = !m.posicao_em || Date.now() - new Date(m.posicao_em) > 10 * 60e3;
+  const l = lugarPorId(m.lugar_atual);
+  let s;
+  if (l) s = `${l.icone} Em ${l.nome} desde ${hhmm(m.lugar_desde)}`;
+  else if (!velho && m.velocidade > 7) s = `🚗 Dirigindo · ${Math.round(m.velocidade * 3.6)} km/h`;
+  else if (!velho && m.velocidade > 1.2) s = '🚶 Em movimento';
+  else s = pos && m.id !== F.est.eu ? '📍 A ' + fmtDist(dist(pos, [m.lon, m.lat])) + ' de você' : '📍 Parado';
+  return s + ' · ' + haQuanto(m.posicao_em);
+}
+function avaHTML(m, cls = '') {
+  const velho = !m.posicao_em || Date.now() - new Date(m.posicao_em) > 10 * 60e3;
+  return `<div class="ava ${velho ? 'velho' : ''} ${cls}" style="background:${esc(m.cor)}">${esc(inicial(m.nome))}</div>`;
+}
+function batHTML(m) {
+  if (m.bateria == null) return '<div class="bat">🔋 —</div>';
+  return `<div class="bat ${m.bateria <= 15 && !m.carregando ? 'baixa' : ''}">${m.carregando ? '⚡' : '🔋'} ${m.bateria}%</div>`;
+}
+
+/* ---------- bateria (Android/Chrome; iPhone não informa) ---------- */
+(async () => {
+  try {
+    const b = await navigator.getBattery?.(); if (!b) return;
+    const up = () => { F.bat = Math.round(b.level * 100); F.carregando = b.charging; };
+    up(); b.addEventListener('levelchange', up); b.addEventListener('chargingchange', up);
+  } catch (e) {}
+})();
+
+/* ---------- envio da minha posição ---------- */
+window.famPos = function (forcar) {
+  if (!F.token || !pos || !F.est || F.enviando) return;
+  if (nav?.sim && !SIM) return; // simulação não vai para a família
+  const agora = Date.now();
+  const mexeu = F.ultEnvioPos ? dist(F.ultEnvioPos, pos) : 999;
+  if (!forcar && agora - F.ultEnvio < 8000 && mexeu < 25) return;
+  if (!forcar && agora - F.ultEnvio < 30000 && mexeu < 10) return;
+  F.enviando = true; F.ultEnvio = agora; F.ultEnvioPos = pos.slice();
+  rpc('orion_posicao', { p_token: F.token, p_lat: pos[1], p_lon: pos[0], p_precisao: Math.round(precisao), p_velocidade: +velocidade.toFixed(1), p_rumo: Math.round(rumoAtual), p_bateria: F.bat, p_carregando: F.carregando })
+    .catch(() => {}).finally(() => { F.enviando = false; });
+};
+
+/* ---------- avisos de trânsito compartilhados ---------- */
+window.famAlertas = () => !F.est ? [] : F.est.alertas.filter(a => TIPOS[a.tipo]).map(a => ({ id: a.id, k: a.tipo, ll: [a.lon, a.lat], em: new Date(a.em).getTime(), rumo: a.rumo, srv: true, quem: membroPorId(a.membro_id)?.nome }));
+window.famAlertaNovo = async (k, ll, r, dur) => {
+  if (!F.token || !F.est) return false;
+  try { const x = await rpc('orion_alerta', { p_token: F.token, p_tipo: k, p_lat: ll[1], p_lon: ll[0], p_rumo: r, p_horas: dur ? dur / 3600e3 : 0 }); F.est.alertas.push({ id: x.id, tipo: k, lat: ll[1], lon: ll[0], rumo: r, em: new Date().toISOString(), membro_id: F.est.eu }); return true; }
+  catch (e) { return false; }
+};
+window.famAlertaApagar = async id => { try { await rpc('orion_alerta_apagar', { p_token: F.token, p_id: id }); F.est.alertas = F.est.alertas.filter(a => a.id !== id); desenhaAlertas(); } catch (e) { toast(msgErro(e)); } };
+
+/* ---------- busca o estado da família ---------- */
+async function atualiza(primeira) {
+  if (!F.token) return;
+  try {
+    const e = await rpc('orion_estado', { p_token: F.token, p_ultimo_evento: 0 });
+    const antigo = F.est; F.est = e;
+    processaEventos(e.eventos, primeira);
+    desenhaMembros(); desenhaLugares(); desenhaAlertas();
+    if (!antigo) famPos(true);
+    if (F.tela && F.tela.auto && !F.segurando && !$('#fam').classList.contains('hide') && !P.querySelector('input:focus')) F.tela(true);
+  } catch (err) {
+    if (err.message === 'acesso_invalido') { F.token = null; LS.set('token', null); F.est = null; limpaMapaFam(); toast('Você saiu ou foi removido da família', 4000); }
+  }
+}
+function processaEventos(evs, primeira) {
+  const novos = evs.filter(v => v.id > F.ultEv).sort((a, b) => a.id - b.id);
+  if (!novos.length) return;
+  for (const v of novos) {
+    const meu = v.membro_id === F.est.eu;
+    if (!meu) F.naoLidos++;
+    if (meu) continue;
+    const recente = Date.now() - new Date(v.em) < 30 * 60e3;
+    if (v.tipo === 'sos' && recente) mostraSOS(v);
+    else if (!primeira || recente) {
+      toast(v.texto, 5000);
+      if (['chegou', 'saiu', 'bateria', 'entrou'].includes(v.tipo) && !primeira) fala(v.texto.replace('🆘', ''));
+      if (navigator.vibrate) navigator.vibrate(200);
+    }
+  }
+  F.ultEv = Math.max(F.ultEv, ...novos.map(v => v.id)); LS.set('ultEv', F.ultEv);
+  atualizaBolha();
+}
+function atualizaBolha() { const b = $('#btFamilia .bolha'); b.textContent = F.naoLidos; b.classList.toggle('hide', !F.naoLidos); }
+
+/* ---------- mapa: membros, lugares, trajeto ---------- */
+function prontoMapa(fn) { if (mapaPronto) fn(); else map.once('load', fn); }
+function desenhaMembros() {
+  if (!F.est) return;
+  const vistos = new Set();
+  for (const m of F.est.membros) {
+    if (m.id === F.est.eu || m.lat == null) continue;
+    vistos.add(m.id);
+    let mk = F.mks.get(m.id);
+    if (!mk) {
+      const el = document.createElement('div'); el.className = 'mkMembro';
+      el.onclick = ev => { ev.stopPropagation(); abreMembro(m.id); };
+      mk = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([m.lon, m.lat]).addTo(map);
+      el.style.zIndex = 5;
+      F.mks.set(m.id, mk);
+    }
+    const vel = m.velocidade > 7 && Date.now() - new Date(m.posicao_em) < 10 * 60e3 ? `<span class="vel">${Math.round(m.velocidade * 3.6)}</span>` : '';
+    mk.getElement().innerHTML = `<div style="position:relative">${avaHTML(m)}${vel}</div><div class="nm">${esc(m.nome)}</div>`;
+    mk.setLngLat([m.lon, m.lat]);
+  }
+  for (const [id, mk] of F.mks) if (!vistos.has(id)) { mk.remove(); F.mks.delete(id); }
+}
+function circulo(lon, lat, raio) {
+  const pts = [];
+  for (let i = 0; i <= 40; i++) { const a = i / 40 * 2 * Math.PI; pts.push([lon + raio * Math.cos(a) / (111320 * Math.cos(rad(lat))), lat + raio * Math.sin(a) / 110540]); }
+  return pts;
+}
+function desenhaLugares() {
+  prontoMapa(() => {
+    if (!map.getSource('lugares')) {
+      map.addSource('lugares', { type: 'geojson', data: vazio() });
+      map.addLayer({ id: 'lugares-f', type: 'fill', source: 'lugares', paint: { 'fill-color': '#1976ff', 'fill-opacity': .12 } }, map.getLayer('rotas-alt') ? 'rotas-alt' : undefined);
+      map.addLayer({ id: 'lugares-l', type: 'line', source: 'lugares', paint: { 'line-color': '#1976ff', 'line-width': 1.5, 'line-dasharray': [2, 2] } }, map.getLayer('rotas-alt') ? 'rotas-alt' : undefined);
+    }
+    const ls = F.est?.lugares || [];
+    map.getSource('lugares').setData({ type: 'FeatureCollection', features: ls.map(l => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circulo(l.lon, l.lat, l.raio)] } })) });
+    F.lugMks.forEach(m => m.remove()); F.lugMks = [];
+    ls.forEach(l => { const el = document.createElement('div'); el.className = 'mkLugar'; el.textContent = l.icone; el.style.zIndex = 1; el.title = l.nome; F.lugMks.push(new maplibregl.Marker({ element: el }).setLngLat([l.lon, l.lat]).addTo(map)); });
+  });
+}
+function desenhaTrajeto(pts, cor) {
+  prontoMapa(() => {
+    if (!map.getSource('hist')) {
+      map.addSource('hist', { type: 'geojson', data: vazio() });
+      map.addLayer({ id: 'hist', type: 'line', source: 'hist', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'cor'], 'line-width': 5, 'line-opacity': .85 } });
+      map.addLayer({ id: 'hist-p', type: 'circle', source: 'hist', filter: ['==', '$type', 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': ['get', 'cor'], 'circle-stroke-width': 3 } });
+    }
+    const fs = [];
+    if (pts && pts.length > 1) fs.push({ type: 'Feature', properties: { cor }, geometry: { type: 'LineString', coordinates: pts.map(p => [p[0], p[1]]) } });
+    if (pts && pts.length) fs.push({ type: 'Feature', properties: { cor }, geometry: { type: 'Point', coordinates: [pts[0][0], pts[0][1]] } });
+    map.getSource('hist').setData({ type: 'FeatureCollection', features: fs });
+  });
+}
+function limpaMapaFam() {
+  for (const [, mk] of F.mks) mk.remove(); F.mks.clear();
+  F.lugMks.forEach(m => m.remove()); F.lugMks = [];
+  if (mapaPronto && map.getSource('lugares')) map.getSource('lugares').setData(vazio());
+  desenhaTrajeto(null); desenhaAlertas();
+}
+
+/* ---------- endereço do membro (Nominatim, com cache) ---------- */
+async function endereco(lat, lon) {
+  const k = lat.toFixed(4) + ',' + lon.toFixed(4);
+  if (F.geo[k]) return F.geo[k];
+  try {
+    const j = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&accept-language=pt-BR`)).json();
+    const a = j.address || {};
+    F.geo[k] = [[a.road, a.house_number].filter(Boolean).join(', '), a.suburb || a.neighbourhood, a.city || a.town || a.village].filter(Boolean).join(' · ') || j.display_name;
+  } catch (e) { F.geo[k] = ''; }
+  return F.geo[k];
+}
+
+/* ---------- painel ---------- */
+const P = $('#fam');
+function abre(tela) { F.tela = tela; P.classList.remove('hide'); tela(); }
+function fecha() { P.classList.add('hide'); F.tela = null; }
+$('#btFamilia').onclick = () => { if (!P.classList.contains('hide')) { fecha(); return; } abre(F.token ? telaLista : telaInicio); };
+map.on('click', () => { if (!P.classList.contains('hide')) fecha(); });
+const topo = (t, sub, voltar) => `<div class="puxa"></div><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">${voltar ? '<button id="fVolta" style="font-size:22px;padding:4px 8px">‹</button>' : ''}<div style="flex:1"><h2>${t}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}</div><button id="fFecha" style="font-size:20px;color:var(--mut);padding:4px 8px">✕</button></div>`;
+function ligaTopo(voltar) { $('#fFecha').onclick = fecha; if ($('#fVolta')) $('#fVolta').onclick = voltar || (() => abre(telaLista)); }
+function seletorCores(sel) { return `<div class="cores">${CORES.map(c => `<button data-c="${c}" class="${c === sel ? 'sel' : ''}" style="background:${c}"></button>`).join('')}</div>`; }
+function ligaCores(onSel) { P.querySelectorAll('.cores button').forEach(b => b.onclick = () => { P.querySelectorAll('.cores button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); onSel(b.dataset.c); }); }
+
+function telaInicio() {
+  P.innerHTML = topo('Família no mapa', 'Veja onde cada um está, receba aviso quando chegar em casa e peça ajuda com o SOS.') +
+    `<div class="linha" style="flex-direction:column;gap:10px;margin-top:10px">
+      <button class="bt pri" id="fCriar">👨‍👩‍👧 Criar a minha família</button>
+      <button class="bt" id="fEntrar">🎟️ Entrar com um convite</button></div>`;
+  ligaTopo(); $('#fCriar').onclick = () => abre(telaCriar); $('#fEntrar').onclick = () => abre(() => telaEntrar(''));
+}
+function telaCriar() {
+  let cor = CORES[0];
+  P.innerHTML = topo('Criar família', '', true) +
+    `<label>Nome da família</label><input type="text" id="fNomeFam" placeholder="Ex.: Família Ferreira" maxlength="40">
+     <label>Seu nome (como a família vai ver)</label><input type="text" id="fNome" placeholder="Ex.: João" maxlength="30">
+     <label>Sua cor no mapa</label>${seletorCores(cor)}
+     <button class="bt ok" style="width:100%;margin-top:16px" id="fOk">Criar e convidar</button>`;
+  ligaTopo(() => abre(telaInicio)); ligaCores(c => cor = c);
+  $('#fOk').onclick = async () => {
+    const b = $('#fOk'); b.disabled = true; b.innerHTML = '<span class="carreg"></span>';
+    try {
+      const r = await rpc('orion_criar_familia', { p_familia: $('#fNomeFam').value, p_nome: $('#fNome').value, p_cor: cor });
+      await entrouOk(r.token); abre(telaConvite);
+    } catch (e) { toast(msgErro(e)); b.disabled = false; b.textContent = 'Criar e convidar'; }
+  };
+}
+async function telaEntrar(codigo) {
+  let cor = CORES[1];
+  P.innerHTML = topo('Entrar na família', 'Digite o código de 6 letras que recebeu', !F.token) +
+    `<label>Código do convite</label><input type="text" class="codigo" id="fCod" maxlength="6" value="${esc(codigo)}" autocomplete="off">
+     <div id="fCodInfo" class="sub" style="margin-top:6px;min-height:18px"></div>
+     <label>Seu nome (como a família vai ver)</label><input type="text" id="fNome" placeholder="Ex.: Carol" maxlength="30">
+     <label>Sua cor no mapa</label>${seletorCores(cor)}
+     <button class="bt ok" style="width:100%;margin-top:16px" id="fOk">Aceitar convite</button>`;
+  ligaTopo(() => abre(telaInicio)); ligaCores(c => cor = c);
+  const confere = async () => {
+    const c = $('#fCod').value.trim(); const info = $('#fCodInfo');
+    if (c.length < 6) { info.textContent = ''; return; }
+    try { const v = await rpc('orion_ver_convite', { p_codigo: c }); info.innerHTML = v.ok ? `✅ <b>${esc(v.familia)}</b> · ${v.membros} pessoa(s)` : '❌ Convite inválido ou vencido'; } catch (e) { info.textContent = ''; }
+  };
+  $('#fCod').oninput = confere; if (codigo) confere();
+  $('#fOk').onclick = async () => {
+    const b = $('#fOk'); b.disabled = true; b.innerHTML = '<span class="carreg"></span>';
+    try {
+      if (F.token && !confirm('Você vai sair da família atual e entrar nesta. Continuar?')) { b.disabled = false; b.textContent = 'Aceitar convite'; return; }
+      if (F.token) { try { await rpc('orion_sair', { p_token: F.token }); } catch (e) {} }
+      const r = await rpc('orion_entrar', { p_codigo: $('#fCod').value, p_nome: $('#fNome').value, p_cor: cor });
+      await entrouOk(r.token); toast('🎉 Você entrou na ' + r.familia, 4000); abre(telaLista);
+    } catch (e) { toast(msgErro(e), 4000); b.disabled = false; b.textContent = 'Aceitar convite'; }
+  };
+}
+async function entrouOk(token) {
+  F.token = token; LS.set('token', token); F.ultEv = 0; LS.set('ultEv', 0); F.est = null;
+  try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  await atualiza(true);
+  if (!pos) toast('Libere a localização para a família te ver no mapa', 4000);
+}
+
+function linkConvite() { return location.origin + location.pathname + '?convite=' + F.est.familia.codigo; }
+function telaConvite() {
+  if (!F.est) return;
+  const f = F.est.familia;
+  const exp = new Date(f.codigo_expira).toLocaleDateString('pt-BR');
+  P.innerHTML = topo('Convidar para ' + esc(f.nome), '', true) +
+    `<div style="text-align:center;margin:10px 0 4px" class="sub">Código do convite</div>
+     <div style="text-align:center;font-size:38px;font-weight:800;letter-spacing:8px">${esc(f.codigo)}</div>
+     <div style="text-align:center" class="sub">Vale até ${exp}</div>
+     <div class="linha" style="flex-direction:column;gap:10px;margin-top:14px">
+       <button class="bt ok" id="fZap">💬 Enviar pelo WhatsApp</button>
+       <button class="bt pri" id="fComp">📤 Compartilhar link</button>
+       <button class="bt" id="fNovo">🔄 Gerar código novo</button></div>
+     <div class="sub" style="margin-top:12px">A pessoa abre o link, coloca o nome e já aparece no mapa. No iPhone, peça para ela usar o Safari e depois "Adicionar à Tela de Início".</div>`;
+  ligaTopo();
+  const texto = `Entra na nossa família no Orion pra gente se ver no mapa 📍\n\n${linkConvite()}\n\nCódigo: ${f.codigo}`;
+  $('#fZap').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+  $('#fComp').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Convite Orion', text: texto }); else { await navigator.clipboard.writeText(texto); toast('Convite copiado'); } } catch (e) {} };
+  $('#fNovo').onclick = async () => { if (!confirm('O código antigo vai parar de funcionar. Gerar outro?')) return; try { const r = await rpc('orion_novo_convite', { p_token: F.token }); F.est.familia.codigo = r.codigo; F.est.familia.codigo_expira = r.codigo_expira; telaConvite(); } catch (e) { toast(msgErro(e)); } };
+}
+
+function telaLista(refresco) {
+  if (!F.est) { P.innerHTML = topo('Família', '<span class="carreg"></span> Carregando…'); ligaTopo(); return; }
+  if (refresco && P.querySelector('input:focus')) return;
+  const e = F.est;
+  P.innerHTML = topo(esc(e.familia.nome), e.membros.length + ' pessoa(s)') +
+    `<div class="acoes">
+      <button id="fConv"><span>➕</span>Convidar</button>
+      <button id="fLug"><span>📍</span>Lugares</button>
+      <button id="fEv"><span>🔔</span>Avisos${F.naoLidos ? ' (' + F.naoLidos + ')' : ''}</button>
+      <button id="fSos" class="sos segura"><span>🆘</span>SOS<i></i></button></div>
+    <div>${e.membros.map(m => `<button class="membro" data-id="${m.id}">${avaHTML(m)}<div class="info"><b>${esc(m.nome)}${m.id === e.eu ? ' (você)' : ''}${m.papel === 'admin' ? ' 👑' : ''}</b><small>${esc(statusMembro(m))}</small></div>${batHTML(m)}</button>`).join('')}</div>
+    <div class="linha" style="margin-top:12px"><button class="bt" id="fPerfil">⚙️ Meu perfil e privacidade</button></div>
+    ${e.compartilhando ? '' : '<div class="sub" style="color:var(--am);margin-top:8px">⏸️ Sua localização está pausada — a família não te vê.</div>'}`;
+  ligaTopo();
+  P.querySelectorAll('.membro').forEach(b => b.onclick = () => abreMembro(b.dataset.id));
+  $('#fConv').onclick = () => abre(telaConvite);
+  $('#fLug').onclick = () => abre(telaLugares);
+  $('#fEv').onclick = () => { F.naoLidos = 0; atualizaBolha(); abre(telaEventos); };
+  $('#fPerfil').onclick = () => abre(telaPerfil);
+  ligaSOS($('#fSos'));
+}
+
+function abreMembro(id) {
+  const m = membroPorId(id); if (!m) return;
+  if (m.lat != null) map.flyTo({ center: [m.lon, m.lat], zoom: 16, pitch: 0, bearing: 0 });
+  const t = () => telaMembro(id); t.auto = true; abre(t);
+}
+async function telaMembro(id, refresco) {
+  const m = membroPorId(id); if (!m) { abre(telaLista); return; }
+  const eu = m.id === F.est.eu, admin = F.est.papel === 'admin';
+  P.innerHTML = topo(esc(m.nome) + (eu ? ' (você)' : ''), esc(statusMembro(m)), true) +
+    `<div style="display:flex;gap:12px;align-items:center;margin:6px 0 10px">${avaHTML(m)}<div style="flex:1"><div id="fEnd" class="sub">${m.lat != null ? '<span class="carreg"></span>' : ''}</div></div>${batHTML(m)}</div>
+     <div class="linha" style="flex-wrap:wrap">
+       ${!eu && m.lat != null ? '<button class="bt ok" id="fIr">🧭 Ir até</button>' : ''}
+       <button class="bt" id="fTraj">🕘 Trajeto de hoje</button></div>
+     ${!eu && admin ? '<button class="bt" style="width:100%;margin-top:10px;color:#fca5a5" id="fRem">Remover da família</button>' : ''}`;
+  ligaTopo();
+  if (m.lat != null) endereco(m.lat, m.lon).then(t => { const el = $('#fEnd'); if (el) el.textContent = t; });
+  if ($('#fIr')) $('#fIr').onclick = () => { fecha(); abreDestino({ nome: m.nome, end: F.geo[m.lat.toFixed(4) + ',' + m.lon.toFixed(4)] || '', ll: [m.lon, m.lat] }); };
+  $('#fTraj').onclick = async () => {
+    const ini = new Date(); ini.setHours(0, 0, 0, 0);
+    try {
+      const pts = await rpc('orion_historico', { p_token: F.token, p_membro: m.id, p_desde: ini.toISOString() });
+      if (pts.length < 2) { toast('Sem trajeto registrado hoje'); return; }
+      desenhaTrajeto(pts, m.cor);
+      const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p[0], p[1]]));
+      map.fitBounds(b, { padding: { top: 100, bottom: 320, left: 40, right: 40 }, maxZoom: 16 });
+      let km = 0; for (let i = 1; i < pts.length; i++) km += dist(pts[i - 1], pts[i]);
+      toast(`Trajeto de hoje: ${fmtDist(km)} desde ${hhmm(pts[0][3])} (toque no mapa para fechar)`, 5000);
+      map.once('click', () => desenhaTrajeto(null));
+    } catch (e) { toast(msgErro(e)); }
+  };
+  if ($('#fRem')) $('#fRem').onclick = async () => { if (!confirm('Remover ' + m.nome + ' da família?')) return; try { await rpc('orion_sair', { p_token: F.token, p_membro: m.id }); await atualiza(); abre(telaLista); } catch (e) { toast(msgErro(e)); } };
+}
+
+function telaEventos() {
+  const evs = (F.est?.eventos || []);
+  const ic = { chegou: '🏠', saiu: '🚪', sos: '🆘', entrou: '👋', saiu_circulo: '👋', bateria: '🪫' };
+  P.innerHTML = topo('Avisos da família', 'Últimos 3 dias', true) +
+    (evs.length ? evs.map(v => `<div class="ev"><div style="font-size:22px">${ic[v.tipo] || '🔔'}</div><div><div>${esc(v.texto)}</div><small>${new Date(v.em).toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</small></div></div>`).join('') : '<div class="sub" style="padding:20px 0">Nenhum aviso ainda.</div>');
+  ligaTopo();
+}
+
+function telaLugares() {
+  const ls = F.est?.lugares || [];
+  P.innerHTML = topo('Lugares', 'A família recebe aviso quando alguém chega ou sai', true) +
+    (ls.length ? ls.map(l => `<button class="membro" data-id="${l.id}"><div class="ava" style="background:var(--card2);border-color:#ffffff30">${l.icone}</div><div class="info"><b>${esc(l.nome)}</b><small>Raio de ${l.raio} m · ${F.est.membros.filter(m => m.lugar_atual === l.id).map(m => esc(m.nome)).join(', ') || 'ninguém lá agora'}</small></div><div class="bat">›</div></button>`).join('') : '<div class="sub" style="padding:12px 0">Nenhum lugar ainda. Comece pela Casa!</div>') +
+    `<button class="bt pri" style="width:100%;margin-top:12px" id="fNovoLug">➕ Adicionar lugar</button>`;
+  ligaTopo();
+  P.querySelectorAll('[data-id]').forEach(b => b.onclick = () => abre(() => telaLugar(ls.find(l => l.id === b.dataset.id))));
+  $('#fNovoLug').onclick = () => abre(() => telaLugar(null));
+}
+function telaLugar(l, refresco) {
+  if (refresco) return; // não apagar o que está sendo digitado
+  const centro = l ? [l.lon, l.lat] : (pos || map.getCenter().toArray());
+  let ic = l?.icone || '🏠', raio = l?.raio || 150, ponto = centro.slice();
+  P.innerHTML = topo(l ? 'Editar lugar' : 'Novo lugar', 'Arraste o mapa para ajustar o ponto ✛', () => abre(telaLugares)) +
+    `<label>Nome</label><input type="text" id="fLNome" value="${esc(l?.nome || '')}" placeholder="Casa, Escola, Trabalho…" maxlength="40">
+     <label>Ícone</label><div class="cores">${ICONES_LUGAR.map(i => `<button data-i="${i}" class="${i === ic ? 'sel' : ''}" style="background:var(--card2);font-size:18px">${i}</button>`).join('')}</div>
+     <label>Raio: <b id="fRaioV">${raio} m</b></label><input type="range" class="raio" id="fRaio" min="50" max="1000" step="25" value="${raio}">
+     <div class="linha" style="margin-top:14px">${l ? '<button class="bt pq" id="fLApaga" style="color:#fca5a5">🗑</button>' : ''}<button class="bt" id="fLAqui">📍 Onde estou</button><button class="bt ok" id="fLOk">Salvar</button></div>`;
+  ligaTopo(() => { tiraPrevia(); abre(telaLugares); });
+  $('#fFecha').onclick = () => { tiraPrevia(); fecha(); };
+  P.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { P.querySelectorAll('[data-i]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); ic = b.dataset.i; });
+  // prévia do círculo que segue o centro do mapa
+  map.flyTo({ center: centro, zoom: 16, pitch: 0, bearing: 0 });
+  const prev = () => { ponto = map.getCenter().toArray(); prontoMapa(() => { if (!map.getSource('previa')) { map.addSource('previa', { type: 'geojson', data: vazio() }); map.addLayer({ id: 'previa', type: 'fill', source: 'previa', paint: { 'fill-color': '#f59e0b', 'fill-opacity': .25 } }); map.addLayer({ id: 'previa-l', type: 'line', source: 'previa', paint: { 'line-color': '#f59e0b', 'line-width': 2 } }); } map.getSource('previa').setData({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circulo(ponto[0], ponto[1], raio)] } }); }); };
+  map.on('move', prev); F.tiraPrev = () => map.off('move', prev); setTimeout(prev, 50);
+  $('#fRaio').oninput = e => { raio = +e.target.value; $('#fRaioV').textContent = raio + ' m'; prev(); };
+  $('#fLAqui').onclick = () => { if (pos) map.flyTo({ center: pos, zoom: 16 }); else toast('Esperando o GPS…'); };
+  $('#fLOk').onclick = async () => {
+    try {
+      await rpc('orion_lugar_salvar', { p_token: F.token, p_nome: $('#fLNome').value, p_icone: ic, p_lat: ponto[1], p_lon: ponto[0], p_raio: raio, p_id: l?.id || null });
+      tiraPrevia(); await atualiza(); famPos(true); toast(ic + ' Lugar salvo'); abre(telaLugares);
+    } catch (e) { toast(msgErro(e)); }
+  };
+  if ($('#fLApaga')) $('#fLApaga').onclick = async () => { if (!confirm('Apagar ' + l.nome + '?')) return; try { await rpc('orion_lugar_apagar', { p_token: F.token, p_id: l.id }); tiraPrevia(); await atualiza(); abre(telaLugares); } catch (e) { toast(msgErro(e)); } };
+}
+function tiraPrevia() { F.tiraPrev?.(); F.tiraPrev = null; if (mapaPronto && map.getSource('previa')) map.getSource('previa').setData(vazio()); }
+
+function telaPerfil(refresco) {
+  if (refresco) return;
+  const eu = membroPorId(F.est.eu); let cor = eu.cor;
+  P.innerHTML = topo('Meu perfil', '', true) +
+    `<label>Seu nome</label><input type="text" id="fPNome" value="${esc(eu.nome)}" maxlength="30">
+     <label>Sua cor</label>${seletorCores(cor)}
+     <label>Privacidade</label>
+     <button class="bt" style="width:100%" id="fPausa">${F.est.compartilhando ? '⏸️ Pausar minha localização' : '▶️ Voltar a compartilhar localização'}</button>
+     <button class="bt ok" style="width:100%;margin-top:10px" id="fPOk">Salvar</button>
+     <button class="bt" style="width:100%;margin-top:18px;color:#fca5a5" id="fSair">Sair da família</button>`;
+  ligaTopo(); ligaCores(c => cor = c);
+  $('#fPausa').onclick = async () => { try { await rpc('orion_perfil', { p_token: F.token, p_nome: null, p_cor: null, p_compartilhando: !F.est.compartilhando }); await atualiza(); telaPerfil(); } catch (e) { toast(msgErro(e)); } };
+  $('#fPOk').onclick = async () => { try { await rpc('orion_perfil', { p_token: F.token, p_nome: $('#fPNome').value, p_cor: cor, p_compartilhando: null }); await atualiza(); toast('Perfil salvo'); abre(telaLista); } catch (e) { toast(msgErro(e)); } };
+  $('#fSair').onclick = async () => { if (!confirm('Sair da família? Você deixa de ver e de ser visto.')) return; try { await rpc('orion_sair', { p_token: F.token }); } catch (e) {} F.token = null; LS.set('token', null); F.est = null; limpaMapaFam(); abre(telaInicio); };
+}
+
+/* ---------- SOS: segurar 2 segundos ---------- */
+function ligaSOS(bt) {
+  let t = null, ini = 0, anim = null;
+  const barra = bt.querySelector('i');
+  const solta = () => { F.segurando = false; clearTimeout(t); cancelAnimationFrame(anim); barra.style.width = '0'; };
+  const segura = ev => {
+    ev.preventDefault(); ini = Date.now(); F.segurando = true;
+    const pinta = () => { barra.style.width = Math.min(100, (Date.now() - ini) / 20) + '%'; anim = requestAnimationFrame(pinta); }; pinta();
+    t = setTimeout(async () => {
+      solta(); if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
+      try { await rpc('orion_sos', { p_token: F.token, p_lat: pos ? pos[1] : null, p_lon: pos ? pos[0] : null }); famPos(true); toast('🆘 SOS enviado para a família', 5000); fala('Pedido de ajuda enviado para a família', true); }
+      catch (e) { toast(msgErro(e)); }
+    }, 2000);
+  };
+  bt.addEventListener('pointerdown', segura); ['pointerup', 'pointerleave', 'pointercancel'].forEach(x => bt.addEventListener(x, solta));
+  bt.onclick = () => { if (Date.now() - ini < 1900) toast('Segure o SOS por 2 segundos'); };
+}
+function mostraSOS(v) {
+  const m = membroPorId(v.membro_id);
+  const T = $('#sosTela');
+  T.innerHTML = `<div style="font-size:70px">🆘</div><b>${esc(m?.nome || 'Alguém')} pediu ajuda!</b><div>${new Date(v.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
+    <div class="linha" style="width:100%;max-width:360px;flex-direction:column;gap:10px">
+      ${v.lat != null ? '<button class="bt" style="background:#fff;color:#b91c1c" id="sIr">🧭 Ir até lá</button><button class="bt" style="background:#ffffff30" id="sVer">Ver no mapa</button>' : ''}
+      <button class="bt" style="background:#ffffff30" id="sOk">Fechar</button></div>`;
+  T.classList.remove('hide');
+  if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+  fala('Atenção! ' + (m?.nome || 'Alguém') + ' pediu ajuda!', true);
+  $('#sOk').onclick = () => T.classList.add('hide');
+  if ($('#sVer')) $('#sVer').onclick = () => { T.classList.add('hide'); map.flyTo({ center: [v.lon, v.lat], zoom: 17 }); };
+  if ($('#sIr')) $('#sIr').onclick = () => { T.classList.add('hide'); abreDestino({ nome: 'SOS de ' + (m?.nome || ''), end: '', ll: [v.lon, v.lat] }); };
+}
+
+telaLista.auto = true; telaEventos.auto = true;
+/* ---------- ciclo ---------- */
+setInterval(() => { if (document.visibilityState === 'visible' && F.token) atualiza(); }, 6000);
+setInterval(() => { if (document.visibilityState === 'visible') famPos(true); }, 45000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && F.token) { atualiza(); famPos(true); } });
+(() => {
+  const cv = new URLSearchParams(location.search).get('convite');
+  if (cv) { history.replaceState(null, '', location.pathname); abre(() => telaEntrar(cv.toUpperCase().slice(0, 6))); }
+  if (F.token) atualiza(true);
+})();
 </script>
 </body>
 </html>
