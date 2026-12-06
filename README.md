@@ -18,3 +18,7 @@ Teste sem sair de casa: abra com `?sim=1` ou use o botão "Simular viagem".
 - `radares.json`: todos os radares fixos do Brasil no OpenStreetMap (~10 mil, ~86% com velocidade máxima).
 - Atualizado todo dia 1 pela Action "Atualiza radares" (`scripts/atualiza-radares.mjs`).
 - O app avisa com bipe + voz ao se aproximar (700 m na estrada, 400 m na cidade) e manda reduzir se estiver acima do limite.
+
+## Tempo (estilo Windy) — v4
+- Botão 🌦️: previsão do lugar (agora, aviso de chuva nas próximas 3 h, 24 horas, 7 dias) — Open-Meteo.
+- Camadas: 🌧️ chuva ao vivo (radar RainViewer, últimas 2 h, animação), 🛰️ nuvens (NASA GIBS GOES-East GeoColor), 💨 vento animado (Open-Meteo, grade 7×7 da tela).

@@ -124,6 +124,40 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .segura{position:relative;overflow:hidden}
 .segura i{position:absolute;left:0;bottom:0;height:4px;background:#fff;width:0}
 .raio{width:100%}
+/* ===== tempo ===== */
+#btTempo{bottom:calc(var(--sb) + 290px);font-size:24px}
+#btTempo.on{background:#0ea5e9}
+#tempo{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--card);border-radius:20px 20px 0 0;padding:10px 14px calc(var(--sb) + 14px);box-shadow:0 -8px 30px #000a;max-height:80vh;overflow-y:auto}
+#tempo .puxa{width:44px;height:5px;border-radius:3px;background:#ffffff30;margin:0 auto 10px}
+.agora{display:flex;align-items:center;gap:12px}
+.agora .ic{font-size:52px;line-height:1}
+.agora .tp{font-size:44px;font-weight:800;line-height:1}
+.agora .ds{color:var(--mut);font-size:13px}
+.dados{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.dados div{background:var(--card2);border-radius:12px;padding:8px 4px;text-align:center;font-size:12px;color:var(--mut)}
+.dados b{display:block;color:var(--tx);font-size:15px}
+.camadas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.camadas button{background:var(--card2);border-radius:14px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;border:2px solid transparent}
+.camadas button span{font-size:24px}
+.camadas button.on{border-color:#0ea5e9;background:#0c4a6e}
+.horas{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.horas .h{flex:none;width:44px;text-align:center;font-size:11px;color:var(--mut)}
+.horas .h b{display:block;color:var(--tx);font-size:13px}
+.horas .bar{height:46px;display:flex;align-items:flex-end;justify-content:center}
+.horas .bar i{display:block;width:16px;border-radius:4px 4px 0 0;background:#38bdf8;min-height:2px}
+.dias .d{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #ffffff0d;font-size:14px}
+.dias .d .nm{width:54px;color:var(--mut)}
+.dias .d .ch{width:52px;color:#38bdf8;font-size:12px}
+.dias .d .tt{margin-left:auto}
+#linhaRadar{position:fixed;left:10px;right:74px;bottom:calc(var(--sb) + 20px);z-index:4;background:#0b1220e6;border-radius:14px;padding:8px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 16px #0008}
+#linhaRadar button{width:38px;height:38px;border-radius:10px;background:var(--card2);font-size:16px;flex:none}
+#linhaRadar input{flex:1}
+#linhaRadar .t{font-size:12px;min-width:64px;text-align:right;color:var(--mut)}
+#vento{position:fixed;inset:0;z-index:1;pointer-events:none}
+.legChuva{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:4px 0 2px}
+.cred{font-size:10px;color:var(--mut);margin-top:10px}
+.cred a{color:var(--mut)}
+
 </style>
 </head>
 <body>
@@ -170,6 +204,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 <button id="btFamilia" class="fab" aria-label="Família">👨‍👩‍👧<span class="bolha hide"></span></button>
 <div id="fam" class="hide"></div>
 <div id="sosTela" class="hide"></div>
+<button id="btTempo" class="fab" aria-label="Tempo">🌦️</button>
+<div id="tempo" class="hide"></div>
+<div id="linhaRadar" class="hide"><button id="rPlay">▶</button><input type="range" id="rQuadro" min="0" max="0" value="0"><div class="t" id="rHora"></div></div>
+<canvas id="vento"></canvas>
+
 
 <script>
 'use strict';
@@ -178,7 +217,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
    Mapa: OpenFreeMap (OpenStreetMap) · Busca: Photon + Nominatim
    Rotas e voz em português: Valhalla (FOSSGIS / OpenStreetMap)
    ========================================================= */
-const VERSAO = 'v3';
+const VERSAO = 'v4';
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 const PHOTON = 'https://photon.komoot.io/api/';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
@@ -1201,6 +1240,192 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if (cv) { history.replaceState(null, '', location.pathname); abre(() => telaEntrar(cv.toUpperCase().slice(0, 6))); }
   if (F.token) atualiza(true);
 })();
+</script>
+
+<script>
+'use strict';
+/* =========================================================
+   ORION — TEMPO (estilo Windy)
+   Radar de chuva ao vivo: RainViewer (últimas 2 h, a cada 10 min)
+   Satélite de nuvens: NASA GIBS GOES-East GeoColor
+   Vento animado e previsão: Open-Meteo
+   ========================================================= */
+const T = { radar: LS.get('tRadar', false), sat: LS.get('tSat', false), vento: LS.get('tVento', false), quadros: [], host: '', qi: 0, play: null, ventoGrade: null, ventoBox: null };
+const OM = 'https://api.open-meteo.com/v1/forecast';
+const WMO = { 0: ['☀️', 'Céu limpo'], 1: ['🌤️', 'Quase limpo'], 2: ['⛅', 'Parcialmente nublado'], 3: ['☁️', 'Nublado'], 45: ['🌫️', 'Neblina'], 48: ['🌫️', 'Neblina'], 51: ['🌦️', 'Garoa fraca'], 53: ['🌦️', 'Garoa'], 55: ['🌦️', 'Garoa forte'], 56: ['🌧️', 'Garoa gelada'], 57: ['🌧️', 'Garoa gelada'], 61: ['🌧️', 'Chuva fraca'], 63: ['🌧️', 'Chuva'], 65: ['🌧️', 'Chuva forte'], 66: ['🌧️', 'Chuva gelada'], 67: ['🌧️', 'Chuva gelada'], 71: ['🌨️', 'Neve'], 73: ['🌨️', 'Neve'], 75: ['🌨️', 'Neve'], 77: ['🌨️', 'Neve'], 80: ['🌦️', 'Pancadas fracas'], 81: ['🌧️', 'Pancadas de chuva'], 82: ['⛈️', 'Pancadas fortes'], 85: ['🌨️', 'Neve'], 86: ['🌨️', 'Neve'], 95: ['⛈️', 'Trovoada'], 96: ['⛈️', 'Trovoada com granizo'], 99: ['⛈️', 'Trovoada com granizo'] };
+const wmo = c => WMO[c] || ['🌡️', '—'];
+const pontoCardeal = g => ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((g % 360) + 360) % 360 / 45) % 8];
+const PT = $('#tempo');
+
+/* ---------- radar de chuva ---------- */
+async function carregaRadar() {
+  try {
+    const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json', { cache: 'no-store' })).json();
+    T.host = j.host; T.quadros = j.radar.past || [];
+    const ini = T.quadros.length - 1;
+    prontoMapa(() => {
+      T.quadros.forEach((q, i) => {
+        const id = 'rv' + q.time;
+        if (!map.getSource(id)) {
+          map.addSource(id, { type: 'raster', tiles: [`${T.host}${q.path}/256/{z}/{x}/{y}/2/1_1.png`], tileSize: 256, maxzoom: 7, attribution: '<a href="https://www.rainviewer.com" target="_blank">Radar: RainViewer</a>' });
+          map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 0 }, 'raster-resampling': 'linear' } }, primeiraCamadaRota());
+        }
+      });
+      // remove quadros antigos
+      map.getStyle().layers.filter(l => l.id.startsWith('rv') && !T.quadros.some(q => 'rv' + q.time === l.id)).forEach(l => { map.removeLayer(l.id); map.removeSource(l.id); });
+      $('#rQuadro').max = ini; mostraQuadro(ini);
+    });
+  } catch (e) { toast('Radar de chuva indisponível agora'); }
+}
+function primeiraCamadaRota() { return map.getLayer('lugares-f') ? 'lugares-f' : map.getLayer('rotas-alt') ? 'rotas-alt' : undefined; }
+function mostraQuadro(i) {
+  T.qi = i;
+  T.quadros.forEach((q, k) => { if (map.getLayer('rv' + q.time)) map.setPaintProperty('rv' + q.time, 'raster-opacity', T.radar && k === i ? 0.75 : 0); });
+  const q = T.quadros[i]; if (!q) return;
+  const min = Math.round((Date.now() / 1000 - q.time) / 60);
+  $('#rHora').textContent = (i === T.quadros.length - 1 ? 'agora · ' : 'há ' + min + ' min · ') + new Date(q.time * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  $('#rQuadro').value = i;
+}
+$('#rQuadro').oninput = e => { paraRadar(); mostraQuadro(+e.target.value); };
+$('#rPlay').onclick = () => { if (T.play) paraRadar(); else { $('#rPlay').textContent = '⏸'; T.play = setInterval(() => mostraQuadro((T.qi + 1) % T.quadros.length), 600); } };
+function paraRadar() { clearInterval(T.play); T.play = null; $('#rPlay').textContent = '▶'; }
+setInterval(() => { if (T.radar && document.visibilityState === 'visible') carregaRadar(); }, 5 * 60e3);
+
+/* ---------- satélite ---------- */
+function ligaSat(on) {
+  prontoMapa(() => {
+    if (!map.getSource('sat')) {
+      map.addSource('sat', { type: 'raster', tiles: ['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png'], tileSize: 256, maxzoom: 7, attribution: 'Satélite: NASA GIBS / NOAA GOES' });
+      map.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-opacity': 0.6 } }, map.getStyle().layers.find(l => l.id.startsWith('rv'))?.id || primeiraCamadaRota());
+    }
+    map.setLayoutProperty('sat', 'visibility', on ? 'visible' : 'none');
+  });
+}
+setInterval(() => { if (T.sat && map.getSource('sat') && document.visibilityState === 'visible') { map.getSource('sat').setTiles(['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png?t=' + Date.now()]); } }, 10 * 60e3);
+
+/* ---------- vento animado ---------- */
+const cv = $('#vento'), cx = cv.getContext('2d');
+let parts = [], ventoAnim = null;
+function tamanhoCanvas() { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; cx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', tamanhoCanvas); tamanhoCanvas();
+async function carregaVento() {
+  const b = map.getBounds(), w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
+  const N = 7, las = [], los = [];
+  const mw = (e - w) * 0.15, mh = (n - s) * 0.15;
+  for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) { las.push((s - mh + (n - s + 2 * mh) * i / (N - 1)).toFixed(3)); los.push((w - mw + (e - w + 2 * mw) * k / (N - 1)).toFixed(3)); }
+  try {
+    const j = await (await fetch(`${OM}?latitude=${las.join(',')}&longitude=${los.join(',')}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`)).json();
+    const arr = Array.isArray(j) ? j : [j];
+    T.ventoGrade = { N, s: s - mh, n: n + mh, w: w - mw, e: e + mw, uv: arr.map(p => { const v = p.current.wind_speed_10m, d = (p.current.wind_direction_10m + 180) * Math.PI / 180; return [v * Math.sin(d), v * Math.cos(d), v]; }) };
+    T.ventoBox = [w, s, e, n];
+  } catch (err) { toast('Vento indisponível agora'); }
+}
+function ventoEm(lon, lat) {
+  const g = T.ventoGrade; if (!g) return null;
+  const fx = (lon - g.w) / (g.e - g.w) * (g.N - 1), fy = (lat - g.s) / (g.n - g.s) * (g.N - 1);
+  if (fx < 0 || fy < 0 || fx > g.N - 1 || fy > g.N - 1) return null;
+  const x0 = Math.min(g.N - 2, Math.floor(fx)), y0 = Math.min(g.N - 2, Math.floor(fy)), tx = fx - x0, ty = fy - y0;
+  const P = (y, x) => g.uv[y * g.N + x], a = P(y0, x0), b = P(y0, x0 + 1), c = P(y0 + 1, x0), d = P(y0 + 1, x0 + 1);
+  const l = k => (a[k] * (1 - tx) + b[k] * tx) * (1 - ty) + (c[k] * (1 - tx) + d[k] * tx) * ty;
+  return [l(0), l(1), l(2)];
+}
+function corVento(v) { const k = v * 3.6; return k < 10 ? '#bae6fd' : k < 20 ? '#7dd3fc' : k < 30 ? '#fde68a' : k < 45 ? '#fb923c' : '#f87171'; }
+function novaParticula() { return { x: Math.random() * innerWidth, y: Math.random() * innerHeight, vida: 40 + Math.random() * 80 }; }
+function animaVento() {
+  if (!T.vento) { cx.clearRect(0, 0, innerWidth, innerHeight); ventoAnim = null; return; }
+  cx.globalCompositeOperation = 'destination-in'; cx.fillStyle = 'rgba(0,0,0,0.92)'; cx.fillRect(0, 0, innerWidth, innerHeight);
+  cx.globalCompositeOperation = 'source-over'; cx.lineWidth = 1.6; cx.lineCap = 'round';
+  if (parts.length < 900) for (let i = 0; i < 40; i++) parts.push(novaParticula());
+  for (const p of parts) {
+    const ll = map.unproject([p.x, p.y]); const w = ventoEm(ll.lng, ll.lat);
+    if (!w || --p.vida < 0) { Object.assign(p, novaParticula()); continue; }
+    const c = Math.cos(ll.lat * Math.PI / 180) || 1;
+    const q = map.project([ll.lng + w[0] * 1e-4 / c, ll.lat + w[1] * 1e-4]);
+    const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1, px = Math.min(3.2, 0.25 + w[2] * 0.22);
+    const nx = p.x + dx / L * px, ny = p.y + dy / L * px;
+    cx.strokeStyle = corVento(w[2]); cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(nx, ny); cx.stroke();
+    p.x = nx; p.y = ny;
+    if (p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) Object.assign(p, novaParticula());
+  }
+  ventoAnim = requestAnimationFrame(animaVento);
+}
+let tVentoMov = null;
+map.on('movestart', () => { if (T.vento) { cx.clearRect(0, 0, innerWidth, innerHeight); parts = []; } });
+map.on('moveend', () => {
+  if (!T.vento) return;
+  clearTimeout(tVentoMov);
+  tVentoMov = setTimeout(async () => {
+    const b = map.getBounds(), bx = T.ventoBox;
+    if (!bx || b.getWest() < bx[0] || b.getSouth() < bx[1] || b.getEast() > bx[2] || b.getNorth() > bx[3] || (b.getEast() - b.getWest()) < (bx[2] - bx[0]) / 3) await carregaVento();
+  }, 400);
+});
+async function ligaVento(on) {
+  cv.style.display = on ? 'block' : 'none';
+  if (on) { await carregaVento(); if (!ventoAnim) animaVento(); }
+}
+
+/* ---------- painel ---------- */
+function aplicaCamadas() {
+  LS.set('tRadar', T.radar); LS.set('tSat', T.sat); LS.set('tVento', T.vento);
+  $('#btTempo').classList.toggle('on', T.radar || T.sat || T.vento);
+  $('#linhaRadar').classList.toggle('hide', !T.radar);
+  if (T.radar) { if (!T.quadros.length) carregaRadar(); else mostraQuadro(T.qi); } else { paraRadar(); if (T.quadros.length) mostraQuadro(T.qi); }
+  ligaSat(T.sat); ligaVento(T.vento);
+}
+$('#btTempo').onclick = () => { if (!PT.classList.contains('hide')) { PT.classList.add('hide'); return; } if (window.fecha) try { $('#fam').classList.add('hide'); } catch (e) {} abreTempo(); };
+map.on('click', () => PT.classList.add('hide'));
+async function abreTempo() {
+  const c = pos || map.getCenter().toArray();
+  PT.classList.remove('hide');
+  PT.innerHTML = `<div class="puxa"></div><div class="sub"><span class="carreg"></span> Buscando o tempo…</div>` + htmlCamadas();
+  ligaBotoesCamadas();
+  try {
+    const u = `${OM}?latitude=${c[1].toFixed(3)}&longitude=${c[0].toFixed(3)}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&hourly=temperature_2m,precipitation,precipitation_probability,weather_code&minutely_15=precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&forecast_days=7&forecast_hours=24&forecast_minutely_15=12&timezone=America%2FSao_Paulo`;
+    const [j, lugar] = await Promise.all([(await fetch(u)).json(), nomeLugar(c)]);
+    PT.innerHTML = montaTempo(j, lugar, !!pos) + htmlCamadas() + `<div class="cred">Previsão: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> · Radar: <a href="https://www.rainviewer.com" target="_blank">RainViewer</a> · Satélite: NASA GIBS / NOAA</div>`;
+    ligaBotoesCamadas();
+  } catch (e) { PT.querySelector('.sub').textContent = 'Não consegui buscar a previsão (sem internet?)'; }
+}
+async function nomeLugar(c) {
+  try { const j = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${c[1]}&lon=${c[0]}&zoom=10&accept-language=pt-BR`)).json(); const a = j.address || {}; return a.city || a.town || a.village || a.municipality || ''; } catch (e) { return ''; }
+}
+function htmlCamadas() {
+  return `<div style="font-weight:700;margin-top:10px">Camadas no mapa</div><div class="camadas">
+    <button data-c="radar" class="${T.radar ? 'on' : ''}"><span>🌧️</span>Chuva ao vivo</button>
+    <button data-c="sat" class="${T.sat ? 'on' : ''}"><span>🛰️</span>Nuvens</button>
+    <button data-c="vento" class="${T.vento ? 'on' : ''}"><span>💨</span>Vento</button></div>
+    ${T.radar ? '<div id="legRadar"><div class="sub">Fraca <span style="float:right">Forte</span></div><div class="legChuva"><i style="flex:1;background:#9ec9e2"></i><i style="flex:1;background:#2b8cbe"></i><i style="flex:1;background:#08589e"></i><i style="flex:1;background:#f6d743"></i><i style="flex:1;background:#f08a24"></i><i style="flex:1;background:#d7301f"></i><i style="flex:1;background:#c51b8a"></i></div></div>' : ''}`;
+}
+function ligaBotoesCamadas() {
+  PT.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+    T[b.dataset.c] = !T[b.dataset.c]; aplicaCamadas();
+    if (b.dataset.c === 'radar' && T.radar || b.dataset.c === 'sat' && T.sat) map.easeTo({ zoom: Math.min(map.getZoom(), 9), pitch: 0, duration: 600 });
+    b.classList.toggle('on', T[b.dataset.c]);
+    if (b.dataset.c === 'radar') { PT.querySelector('#legRadar')?.remove(); if (T.radar) { const tmp = document.createElement('div'); tmp.innerHTML = htmlCamadas(); PT.querySelector('.camadas').after(tmp.querySelector('#legRadar')); } }
+  });
+}
+function montaTempo(j, lugar, aqui) {
+  const a = j.current, [ic, ds] = wmo(a.weather_code);
+  // chuva nos próximos 3 h (15 em 15 min)
+  let aviso = '';
+  const m = j.minutely_15;
+  if (m && m.precipitation) {
+    const k = m.precipitation.findIndex(v => v >= 0.1);
+    if (a.precipitation > 0.1) aviso = '🌧️ Chovendo agora';
+    else if (k >= 0) aviso = '☔ Chuva prevista por volta das ' + m.time[k].slice(11, 16);
+  }
+  const hs = j.hourly, maxP = Math.max(1, ...hs.precipitation);
+  const horas = hs.time.map((t, i) => `<div class="h">${t.slice(11, 13)}h<div class="bar"><i style="height:${Math.max(2, hs.precipitation[i] / maxP * 46)}px;opacity:${0.35 + hs.precipitation_probability[i] / 160}"></i></div><b>${wmo(hs.weather_code[i])[0]}</b>${Math.round(hs.temperature_2m[i])}°<br><span style="color:#38bdf8">${hs.precipitation_probability[i]}%</span></div>`).join('');
+  const sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], d = j.daily;
+  const dias = d.time.map((t, i) => `<div class="d"><span class="nm">${i === 0 ? 'Hoje' : sem[new Date(t + 'T12:00').getDay()]}</span><span style="font-size:20px">${wmo(d.weather_code[i])[0]}</span><span class="ch">💧${d.precipitation_probability_max[i] ?? 0}%${d.precipitation_sum[i] >= 1 ? ' · ' + Math.round(d.precipitation_sum[i]) + 'mm' : ''}</span><span class="tt"><span style="color:var(--mut)">${Math.round(d.temperature_2m_min[i])}°</span> / <b>${Math.round(d.temperature_2m_max[i])}°</b></span></div>`).join('');
+  return `<div class="puxa"></div><div class="sub">${aqui ? '📍 Onde você está' : '🗺️ Centro do mapa'}${lugar ? ' · ' + esc(lugar) : ''}</div>
+    <div class="agora"><div class="ic">${ic}</div><div><div class="tp">${Math.round(a.temperature_2m)}°</div><div class="ds">${ds} · sensação ${Math.round(a.apparent_temperature)}°</div></div></div>
+    ${aviso ? `<div style="margin-top:8px;background:#0c4a6e;border-radius:12px;padding:8px 12px;font-weight:700">${aviso}</div>` : ''}
+    <div class="dados"><div>Vento<b>${Math.round(a.wind_speed_10m)}</b>km/h ${pontoCardeal(a.wind_direction_10m)}</div><div>Rajada<b>${Math.round(a.wind_gusts_10m)}</b>km/h</div><div>Umidade<b>${a.relative_humidity_2m}%</b></div><div>Chuva<b>${String(+a.precipitation.toFixed(1)).replace('.', ',')}</b>mm</div></div>
+    <div style="font-weight:700">Próximas 24 horas</div><div class="horas">${horas}</div>
+    <div style="font-weight:700;margin-top:10px">7 dias</div><div class="dias">${dias}</div>`;
+}
+aplicaCamadas();
 </script>
 </body>
 </html>
