@@ -218,7 +218,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
    Mapa: OpenFreeMap (OpenStreetMap) · Busca: Photon + Nominatim
    Rotas e voz em português: Valhalla (FOSSGIS / OpenStreetMap)
    ========================================================= */
-const VERSAO = 'v4.2';
+const VERSAO = 'v4.3';
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 const PHOTON = 'https://photon.komoot.io/api/';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
@@ -547,7 +547,7 @@ function sairNav() {
   map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
   if (destino) { $('#folha').classList.remove('hide'); desenhaRotas(); montaFolhaRotas(); }
 }
-$('#btSair').onclick = () => { sairNav(); fechaDestino(); };
+$('#btSair').onclick = () => { sairNav(); fechaDestino(); if (window.__atualizarDepois) location.reload(); };
 $('#btSom').onclick = () => { somLigado = !somLigado; LS.set('som', somLigado); atualizaSom(); if (!somLigado) speechSynthesis?.cancel(); };
 
 // projeta a posição na rota (procura perto do último ponto)
@@ -795,7 +795,33 @@ $('#btCentro').onclick = () => {
 };
 map.on('click', () => { sugs.classList.add('hide'); q.blur(); });
 mostraChips(); ligaGPS();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    const checa = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checa(); });
+    setInterval(checa, 5 * 60e3);
+  }).catch(() => {});
+  // quando entra um service worker novo, recarrega uma vez para pegar a versão nova
+  let recarregou = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (recarregou) return; recarregou = true; atualizaApp(); });
+}
+/* ---------- atualização automática: compara a versão publicada com a aberta ---------- */
+function atualizaApp() {
+  if (modo === 'nav') { toast('🔄 Versão nova do Orion pronta — ela entra quando você terminar a viagem', 6000); window.__atualizarDepois = true; return; }
+  try { const u = +sessionStorage.getItem('orion_reload') || 0; if (Date.now() - u < 120e3) return; sessionStorage.setItem('orion_reload', Date.now()); } catch (e) {}
+  location.reload();
+}
+async function checaVersao() {
+  if (location.protocol !== 'https:') return;
+  try {
+    const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/const VERSAO = '([^']+)'/);
+    if (m && m[1] !== VERSAO) atualizaApp();
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checaVersao(); });
+setInterval(() => { if (document.visibilityState === 'visible') checaVersao(); }, 10 * 60e3);
+setTimeout(checaVersao, 4000);
 if (SIM) { // modo de teste: posição fixa no centro
   setTimeout(() => onPos({ coords: { longitude: INICIO[0], latitude: INICIO[1], accuracy: 5, speed: 0, heading: null } }), 300);
 }
@@ -1385,7 +1411,7 @@ async function abreTempo() {
   try {
     const u = `${OM}?latitude=${c[1].toFixed(3)}&longitude=${c[0].toFixed(3)}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&hourly=temperature_2m,precipitation,precipitation_probability,weather_code&minutely_15=precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&forecast_days=7&forecast_hours=24&forecast_minutely_15=12&timezone=America%2FSao_Paulo`;
     const [j, lugar] = await Promise.all([(await fetch(u)).json(), nomeLugar(c)]);
-    PT.innerHTML = BT_FECHA + montaTempo(j, lugar, !!pos) + htmlCamadas() + `<div class="cred">Previsão: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> · Radar: <a href="https://www.rainviewer.com" target="_blank">RainViewer</a> · Satélite: NASA GIBS / NOAA</div>`;
+    PT.innerHTML = BT_FECHA + montaTempo(j, lugar, !!pos) + htmlCamadas() + `<div class="cred">Orion ${VERSAO} · Previsão: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> · Radar: <a href="https://www.rainviewer.com" target="_blank">RainViewer</a> · Satélite: NASA GIBS / NOAA</div>`;
     ligaBotoesCamadas();
   } catch (e) { PT.querySelector('.sub').textContent = 'Não consegui buscar a previsão (sem internet?)'; }
 }
